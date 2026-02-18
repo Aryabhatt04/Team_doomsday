@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VR Room Furniture Visualizer</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.4.2/aframe.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;600&family=Playfair+Display:wght@700&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #0e0e0e;
+      overflow: hidden;
+    }
+
+    #ui-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* ── TOP BAR ── */
+    #top-bar {
+      pointer-events: all;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: linear-gradient(to bottom, rgba(10,10,10,0.92), transparent);
+    }
+
+    #top-bar h1 {
+      font-family: 'Playfair Display', serif;
+      color: #f5e9d0;
+      font-size: 1.3rem;
+      letter-spacing: 0.04em;
+    }
+
+    #top-bar h1 span {
+      color: #c9a96e;
+    }
+
+    .top-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    .top-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #f5e9d0;
+      padding: 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+      backdrop-filter: blur(8px);
+    }
+    .top-btn:hover { background: rgba(201,169,110,0.22); border-color: #c9a96e; }
+    .top-btn.active { background: rgba(201,169,110,0.35); border-color: #c9a96e; color: #c9a96e; }
+
+    /* ── SIDE PANEL ── */
+    #side-panel {
+      pointer-events: all;
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 220px;
+      background: rgba(12,12,12,0.85);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 18px 14px;
+      backdrop-filter: blur(16px);
+      transition: transform 0.35s ease;
+    }
+
+    #side-panel.hidden {
+      transform: translateY(-50%) translateX(-260px);
+    }
+
+    #side-panel h2 {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #c9a96e;
+      margin-bottom: 12px;
+    }
+
+    .furniture-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .furniture-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #e8ddd0;
+      border-radius: 10px;
+      padding: 10px 6px;
+      cursor: pointer;
+      text-align: center;
+      font-size: 0.7rem;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+      line-height: 1.4;
+    }
+    .furniture-btn:hover, .furniture-btn.selected {
+      background: rgba(201,169,110,0.2);
+      border-color: #c9a96e;
+      color: #c9a96e;
+    }
+    .furniture-btn .icon { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+
+    .section-title {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #888;
+      margin: 14px 0 8px;
+    }
+
+    .color-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    .color-swatch:hover, .color-swatch.active {
+      border-color: #f5e9d0;
+      transform: scale(1.15);
+    }
+
+    .scale-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .scale-row label { font-size: 0.7rem; color: #888; flex: 1; }
+    .scale-row input[type=range] {
+      flex: 2;
+      accent-color: #c9a96e;
+    }
+    .scale-row span { font-size: 0.7rem; color: #c9a96e; width: 28px; text-align: right; }
+
+    /* ── BOTTOM BAR ── */
+    #bottom-bar {
+      pointer-events: all;
+      padding: 14px 24px;
+      background: linear-gradient(to top, rgba(10,10,10,0.92), transparent);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    #instructions {
+      font-size: 0.72rem;
+      color: #777;
+      line-height: 1.7;
+    }
+    #instructions b { color: #c9a96e; }
+
+    #action-btns {
+      display: flex;
+      gap: 10px;
+    }
+
+    .action-btn {
+      background: rgba(201,169,110,0.12);
+      border: 1px solid #c9a96e;
+      color: #c9a96e;
+      padding: 8px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .action-btn:hover { background: rgba(201,169,110,0.28); }
+    .action-btn.danger {
+      border-color: #c0504d;
+      color: #c0504d;
+      background: rgba(192,80,77,0.08);
+    }
+    .action-btn.danger:hover { background: rgba(192,80,77,0.2); }
+
+    /* ── SELECTED ITEM CONTROLS ── */
+    #item-controls {
+      pointer-events: all;
+      position: absolute;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12,12,12,0.9);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 14px;
+      padding: 10px 20px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      backdrop-filter: blur(12px);
+      display: none;
+    }
+    #item-controls.show { display: flex; }
+    #item-controls span { font-size: 0.7rem; color: #888; }
+
+    .ctrl-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #e8ddd0;
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover { background: rgba(201,169,110,0.25); border-color: #c9a96e; }
+
+    /* ── TOOLTIP ── */
+    #tooltip {
+      pointer-events: none;
+      position: absolute;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(201,169,110,0.15);
+      border: 1px solid rgba(201,169,110,0.4);
+      color: #f5e9d0;
+      font-size: 0.75rem;
+      padding: 6px 14px;
+      border-radius: 8px;
+      opacity: 0;
+      transition: opacity 0.4s;
+      backdrop-filter: blur(6px);
+    }
+    #tooltip.show { opacity: 1; }
+
+    /* ── IMAGE LIBRARY PANEL ── */
+    #img-library {
+      pointer-events: all;
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 230px;
+      background: rgba(12,12,12,0.88);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 16px 14px;
+      backdrop-filter: blur(16px);
+      transition: transform 0.35s ease;
+      max-height: 70vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #img-library.hidden {
+      transform: translateY(-50%) translateX(270px);
+    }
+    #img-library h2 {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #c9a96e;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .img-upload-zone, #img-upload-zone {
+      border: 1.5px dashed rgba(201,169,110,0.4);
+      border-radius: 10px;
+      padding: 12px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+      margin-bottom: 10px;
+    }
+    .img-upload-zone:hover, #img-upload-zone:hover { border-color: #c9a96e; background: rgba(201,169,110,0.07); }
+    .img-upload-zone .upload-icon, #img-upload-zone .upload-icon { font-size: 1.6rem; display: block; margin-bottom: 4px; }
+    .img-upload-zone p, #img-upload-zone p { font-size: 0.68rem; color: #888; line-height: 1.5; }
+    .img-upload-zone p b, #img-upload-zone p b { color: #c9a96e; }
+    #img-file-input { display: none; }
+
+    .img-grid, #img-grid {
+      overflow-y: auto;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      padding-right: 2px;
+    }
+    .img-grid::-webkit-scrollbar, #img-grid::-webkit-scrollbar { width: 4px; }
+    .img-grid::-webkit-scrollbar-track, #img-grid::-webkit-scrollbar-track { background: transparent; }
+    .img-grid::-webkit-scrollbar-thumb, #img-grid::-webkit-scrollbar-thumb { background: rgba(201,169,110,0.3); border-radius: 2px; }
+
+    .img-card {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      background: #1a1614;
+    }
+    .img-card:hover { border-color: #c9a96e; transform: scale(1.03); }
+    .img-card.active-texture { border-color: #c9a96e; box-shadow: 0 0 0 2px rgba(201,169,110,0.4); }
+    .img-card img {
+      width: 100%; aspect-ratio: 1;
+      object-fit: cover; display: block;
+    }
+    .img-card-label {
+      font-size: 0.6rem; color: #ccc;
+      padding: 3px 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: rgba(0,0,0,0.5);
+    }
+    .img-card-del {
+      position: absolute; top: 3px; right: 3px;
+      background: rgba(0,0,0,0.65);
+      border: none; color: #f88; border-radius: 50%;
+      width: 18px; height: 18px; font-size: 0.6rem;
+      cursor: pointer; display: none;
+      align-items: center; justify-content: center;
+      line-height: 1;
+    }
+    .img-card:hover .img-card-del { display: flex; }
+
+    .img-apply-section {
+      flex-shrink: 0;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .img-apply-section p {
+      font-size: 0.65rem; color: #777; margin-bottom: 7px;
+    }
+    .img-surface-btns {
+      display: flex; gap: 5px; flex-wrap: wrap;
+    }
+    .surf-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #ccc; font-size: 0.62rem;
+      padding: 4px 9px; border-radius: 6px;
+      cursor: pointer; font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .surf-btn:hover { background: rgba(201,169,110,0.2); border-color: #c9a96e; color: #c9a96e; }
+    .surf-btn.active { background: rgba(201,169,110,0.3); border-color: #c9a96e; color: #c9a96e; }
+
+    .no-assets-msg, #no-imgs-msg {
+      font-size: 0.68rem; color: #555; text-align: center;
+      padding: 10px 0; grid-column: span 2;
+    }
+
+
+    /* ── ASSET PANEL TABS ── */
+    .asset-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .asset-tab {
+      flex: 1;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      color: #888;
+      font-size: 0.65rem;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .asset-tab:hover { border-color: #c9a96e; color: #c9a96e; }
+    .asset-tab.active { background: rgba(201,169,110,0.2); border-color: #c9a96e; color: #c9a96e; font-weight: 600; }
+    .tab-pane { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+    .tab-pane.active { display: flex; }
+
+    /* ── MODE BADGE ── */
+    #mode-badge {
+      pointer-events: none;
+      position: absolute;
+      top: 70px;
+      right: 20px;
+      background: rgba(12,12,12,0.8);
+      border: 1px solid rgba(201,169,110,0.4);
+      color: #c9a96e;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 20px;
+      backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════ A-FRAME SCENE ═══════════════════ -->
+<a-scene id="main-scene"
+  background="color: #1a1614"
+  renderer="antialias: true; colorManagement: true"
+  vr-mode-ui="enabled: true"
+  embedded
+  style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;">
+
+  <!-- Assets -->
+  <a-assets>
+    <a-mixin id="furniture-shadow" shadow="cast: true; receive: true"></a-mixin>
+  </a-assets>
+
+  <!-- Lighting -->
+  <a-light type="ambient" color="#ffffff" intensity="0.45"></a-light>
+  <a-light type="directional" color="#fff8f0" intensity="0.8"
+    position="3 5 2" castShadow="true"
+    shadow-mapsize-width="2048" shadow-mapsize-height="2048"></a-light>
+  <a-light type="point" color="#c9a96e" intensity="0.4" position="-3 3 -3"></a-light>
+
+  <!-- Room -->
+  <!-- Floor -->
+  <a-plane id="room-floor" rotation="-90 0 0" width="10" height="10"
+    material="color: #c8b89a; roughness: 0.8; metalness: 0.05"
+    shadow="receive: true"
+    class="clickable floor">
+  </a-plane>
+  <!-- Floor grid overlay -->
+  <a-plane rotation="-90 0 0" width="10" height="10" position="0 0.001 0"
+    material="src: #gridtex; transparent: true; opacity: 0.18; repeat: 10 10; roughness:1"
+    id="grid-plane">
+  </a-plane>
+
+  <!-- Walls -->
+  <!-- Back wall -->
+  <a-plane position="0 2.5 -5" rotation="0 0 0" width="10" height="5"
+    material="color: #f0ebe2; roughness: 0.9; side: front" shadow="receive: true">
+  </a-plane>
+  <!-- Left wall -->
+  <a-plane position="-5 2.5 0" rotation="0 90 0" width="10" height="5"
+    material="color: #ece6dc; roughness: 0.9; side: front" shadow="receive: true">
+  </a-plane>
+  <!-- Right wall -->
+  <a-plane position="5 2.5 0" rotation="0 -90 0" width="10" height="5"
+    material="color: #ece6dc; roughness: 0.9; side: front" shadow="receive: true">
+  </a-plane>
+
+  <!-- Ceiling -->
+  <a-plane position="0 5 0" rotation="90 0 0" width="10" height="10"
+    material="color: #f5f2ee; roughness: 1; side: front">
+  </a-plane>
+
+  <!-- Baseboard trim -->
+  <a-box position="0 0.05 -4.95" width="10" height="0.1" depth="0.05"
+    material="color: #d8cfc4; roughness: 0.9"></a-box>
+  <a-box position="-4.95 0.05 0" rotation="0 90 0" width="10" height="0.1" depth="0.05"
+    material="color: #d8cfc4; roughness: 0.9"></a-box>
+  <a-box position="4.95 0.05 0" rotation="0 90 0" width="10" height="0.1" depth="0.05"
+    material="color: #d8cfc4; roughness: 0.9"></a-box>
+
+  <!-- Window on back wall -->
+  <a-box position="2 2.5 -4.95" width="2" height="1.6" depth="0.05"
+    material="color: #aacce8; transparent: true; opacity: 0.4; roughness: 0.1; metalness: 0.6">
+  </a-box>
+  <a-box position="2 2.5 -4.92" width="2.1" height="1.7" depth="0.06"
+    material="color: #e8e0d4; roughness: 0.9">
+    <!-- frame only by making it slightly larger -->
+  </a-box>
+  <a-box position="2 2.5 -4.92" width="2.05" height="1.65" depth="0.07"
+    material="color: #aacce8; transparent: true; opacity: 0.35; roughness: 0.1">
+  </a-box>
+
+  <!-- Camera rig -->
+  <a-entity id="rig" position="0 0 3">
+    <a-camera id="cam" look-controls="reverseMouseDrag: false" wasd-controls="acceleration: 30">
+      <a-cursor
+        fuse="false"
+        raycaster="objects: .clickable"
+        material="color: #c9a96e; shader: flat; opacity: 0.8"
+        geometry="primitive: ring; radiusInner: 0.006; radiusOuter: 0.012">
+      </a-cursor>
+    </a-camera>
+  </a-entity>
+
+</a-scene>
+
+<!-- Register GLTFLoader on AFRAME.THREE if not already present (A-Frame 1.4.2 / THREE r137) -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // A-Frame 1.4.2 bundles THREE r137 which includes GLTFLoader internally.
+  // It's accessible as AFRAME.THREE.GLTFLoader after the scene initialises.
+  // We add a small shim to verify and log it.
+  document.getElementById('main-scene').addEventListener('loaded', () => {
+    const T = window.THREE || (typeof AFRAME !== 'undefined' && AFRAME.THREE);
+    if (T && T.GLTFLoader) {
+      console.log('✅ THREE.GLTFLoader available — GLB loading ready');
+    } else {
+      console.warn('⚠️ THREE.GLTFLoader not found on window.THREE');
+      console.log('window.THREE keys:', T ? Object.keys(T).filter(k=>k.includes('GLTF')||k.includes('Loader')) : 'none');
+    }
+  }, { once: true });
+});
+</script>
+
+<!-- ═══════════════════ UI OVERLAY ═══════════════════ -->
+<div id="ui-overlay">
+
+  <!-- TOP BAR -->
+  <div id="top-bar" onclick="event.stopPropagation()">
+    <h1>Room <span>Visualizer</span></h1>
+    <div class="top-controls">
+      <button class="top-btn active" id="btn-panel" onclick="togglePanel()">⬅ Furniture</button>
+      <button class="top-btn" id="btn-grid" onclick="toggleGrid()">Grid</button>
+      <button class="top-btn" id="btn-imgs" onclick="toggleImgLibrary()">📁 Assets</button>
+      <button class="top-btn" id="btn-vr" onclick="enterVR()">🥽 Enter VR</button>
+    </div>
+  </div>
+
+  <!-- MODE BADGE -->
+  <div id="mode-badge">Navigate Mode</div>
+
+  <!-- SIDE PANEL -->
+  <div id="side-panel" onclick="event.stopPropagation()">
+    <h2>Add Furniture</h2>
+    <div class="furniture-grid" id="furniture-grid">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="section-title">Color</div>
+    <div class="color-row" id="color-row">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="section-title">Scale</div>
+    <div class="scale-row">
+      <label>Size</label>
+      <input type="range" id="scale-slider" min="0.5" max="2" step="0.05" value="1"
+        oninput="updateScaleDisplay(this.value)">
+      <span id="scale-val">1.0</span>
+    </div>
+
+    <div class="section-title">Rotation</div>
+    <div class="scale-row">
+      <label>Y-Rotate</label>
+      <input type="range" id="rot-slider" min="0" max="360" step="15" value="0"
+        oninput="updateRotDisplay(this.value)">
+      <span id="rot-val">0°</span>
+    </div>
+  </div>
+
+  <!-- ASSET LIBRARY PANEL (GLB + Image) -->
+  <div id="img-library" onclick="event.stopPropagation()">
+    <h2>📁 Asset Library</h2>
+
+    <!-- Tabs -->
+    <div class="asset-tabs">
+      <button class="asset-tab active" id="tab-glb" onclick="switchTab('glb')">📦 3D Models</button>
+      <button class="asset-tab" id="tab-img" onclick="switchTab('img')">🖼 Images</button>
+    </div>
+
+    <!-- ── GLB TAB ── -->
+    <div class="tab-pane active" id="pane-glb">
+      <div class="img-upload-zone" onclick="event.stopPropagation(); document.getElementById('glb-file-input').click()">
+        <span class="upload-icon">⬆️</span>
+        <p><b>Click to import</b> a 3D model<br>.glb or .gltf files</p>
+        <p style="margin-top:4px;font-size:0.6rem;color:#555">Free: poly.pizza · sketchfab.com</p>
+      </div>
+      <input type="file" id="glb-file-input" accept=".glb,.gltf" multiple
+        onchange="handleGlbUpload(event)" onclick="event.stopPropagation()">
+      <div id="glb-grid" class="img-grid">
+        <div class="no-assets-msg">No models yet.<br>Import a .glb above!</div>
+      </div>
+      <div class="img-apply-section">
+        <button class="surf-btn" style="width:100%;background:rgba(201,169,110,0.15);border-color:#c9a96e;color:#c9a96e;padding:7px"
+          onclick="activateGlbPlacement()">🖱 Place on Floor</button>
+      </div>
+    </div>
+
+    <!-- ── IMAGE TAB ── -->
+    <div class="tab-pane" id="pane-img">
+      <div class="img-upload-zone" onclick="event.stopPropagation(); document.getElementById('img-file-input').click()">
+        <span class="upload-icon">🖼</span>
+        <p><b>Click to import</b> an image<br>JPG, PNG, WEBP</p>
+      </div>
+      <input type="file" id="img-file-input" accept="image/*" multiple
+        onchange="handleImageUpload(event)" onclick="event.stopPropagation()">
+      <div id="texture-grid" class="img-grid">
+        <div class="no-assets-msg">No images yet.<br>Import one above!</div>
+      </div>
+      <div class="img-apply-section">
+        <p style="font-size:0.63rem;color:#777;margin-bottom:6px">Select image → apply to surface:</p>
+        <div class="img-surface-btns">
+          <button class="surf-btn" style="width:100%;margin-bottom:4px;background:rgba(201,169,110,0.12);border-color:#c9a96e;color:#c9a96e"
+            onclick="applyTextureToSelectedItem()">✨ Apply to Selected</button>
+          <button class="surf-btn" onclick="applyTextureToSurface('floor')">⬛ Floor</button>
+          <button class="surf-btn" onclick="applyTextureToSurface('wall')">🧱 Wall</button>
+          <button class="surf-btn" onclick="applyTextureToSurface('seat')">🪑 Seat/Top</button>
+          <button class="surf-btn" onclick="applyTextureToSurface('rug')">🟫 Rug</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ITEM CONTROLS -->
+  <div id="item-controls" onclick="event.stopPropagation()">
+    <span>Selected:</span>
+    <span id="selected-name" style="color:#c9a96e;font-size:0.78rem;font-weight:600">—</span>
+    <button class="ctrl-btn" title="Move Forward" onclick="moveFurniture('fwd')">↑</button>
+    <button class="ctrl-btn" title="Move Back" onclick="moveFurniture('bck')">↓</button>
+    <button class="ctrl-btn" title="Move Left" onclick="moveFurniture('lft')">←</button>
+    <button class="ctrl-btn" title="Move Right" onclick="moveFurniture('rgt')">→</button>
+    <button class="ctrl-btn" title="Rotate CW" onclick="rotateFurniture(15)">↻</button>
+    <button class="ctrl-btn" title="Rotate CCW" onclick="rotateFurniture(-15)">↺</button>
+    <button class="ctrl-btn" title="Scale Up" onclick="scaleFurniture(1.1)">+</button>
+    <button class="ctrl-btn" title="Scale Down" onclick="scaleFurniture(0.9)">−</button>
+    <button class="ctrl-btn" style="color:#c0504d;border-color:#c0504d80" title="Delete" onclick="deleteSelected()">✕</button>
+  </div>
+
+  <!-- TOOLTIP -->
+  <div id="tooltip"></div>
+
+  <!-- BOTTOM BAR -->
+  <div id="bottom-bar" onclick="event.stopPropagation()">
+    <div id="instructions">
+      <b>Click</b> furniture then <b>click floor</b> to place &nbsp;|&nbsp;
+      <b>WASD</b> move &nbsp;|&nbsp; <b>Mouse drag</b> look &nbsp;|&nbsp;
+      Click placed item to <b>select & move</b>
+    </div>
+    <div id="action-btns">
+      <button class="action-btn danger" onclick="clearAll()">🗑 Clear All</button>
+      <button class="action-btn" onclick="randomizeRoom()">🎲 Random Room</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const FURNITURE = [
+  {
+    id: 'sofa', label: 'Sofa', icon: '🛋️',
+    parts: [
+      { type: 'box', pos: [0, 0.3, 0],    scale: [1.8, 0.6, 0.7], color: '#8B6F5E' }, // seat
+      { type: 'box', pos: [0, 0.75, -0.3], scale: [1.8, 0.5, 0.15], color: '#8B6F5E' }, // back
+      { type: 'box', pos: [-0.85, 0.6, 0], scale: [0.1, 0.6, 0.7], color: '#7a5e4e' }, // arm L
+      { type: 'box', pos: [0.85, 0.6, 0],  scale: [0.1, 0.6, 0.7], color: '#7a5e4e' }, // arm R
+      { type: 'box', pos: [-0.75, 0.05, 0.25], scale: [0.08, 0.1, 0.08], color: '#4a3828' }, // leg
+      { type: 'box', pos: [0.75, 0.05, 0.25],  scale: [0.08, 0.1, 0.08], color: '#4a3828' },
+      { type: 'box', pos: [-0.75, 0.05, -0.25],scale: [0.08, 0.1, 0.08], color: '#4a3828' },
+      { type: 'box', pos: [0.75, 0.05, -0.25], scale: [0.08, 0.1, 0.08], color: '#4a3828' },
+    ]
+  },
+  {
+    id: 'chair', label: 'Chair', icon: '🪑',
+    parts: [
+      { type: 'box', pos: [0, 0.25, 0],    scale: [0.7, 0.5, 0.7], color: '#9e7c5a' }, // seat
+      { type: 'box', pos: [0, 0.65, -0.3], scale: [0.7, 0.5, 0.1], color: '#9e7c5a' }, // back
+      { type: 'box', pos: [-0.3, 0.1, 0.3], scale: [0.06, 0.2, 0.06], color: '#5a3e2b' },
+      { type: 'box', pos: [0.3, 0.1, 0.3],  scale: [0.06, 0.2, 0.06], color: '#5a3e2b' },
+      { type: 'box', pos: [-0.3, 0.1, -0.3],scale: [0.06, 0.2, 0.06], color: '#5a3e2b' },
+      { type: 'box', pos: [0.3, 0.1, -0.3], scale: [0.06, 0.2, 0.06], color: '#5a3e2b' },
+    ]
+  },
+  {
+    id: 'table', label: 'Table', icon: '🪵',
+    parts: [
+      { type: 'box', pos: [0, 0.75, 0],    scale: [1.4, 0.08, 0.8], color: '#b08050' }, // top
+      { type: 'box', pos: [-0.6, 0.37, -0.3], scale: [0.07, 0.7, 0.07], color: '#8a6035' },
+      { type: 'box', pos: [0.6, 0.37, -0.3],  scale: [0.07, 0.7, 0.07], color: '#8a6035' },
+      { type: 'box', pos: [-0.6, 0.37, 0.3], scale: [0.07, 0.7, 0.07], color: '#8a6035' },
+      { type: 'box', pos: [0.6, 0.37, 0.3],  scale: [0.07, 0.7, 0.07], color: '#8a6035' },
+    ]
+  },
+  {
+    id: 'bed', label: 'Bed', icon: '🛏️',
+    parts: [
+      { type: 'box', pos: [0, 0.15, 0],    scale: [1.6, 0.3, 2.2], color: '#8a7060' }, // frame
+      { type: 'box', pos: [0, 0.35, 0],    scale: [1.5, 0.15, 2.0], color: '#e8e0d8' }, // mattress
+      { type: 'box', pos: [0, 0.5, -0.85], scale: [1.5, 0.12, 0.4], color: '#f0e8e0' }, // pillow
+      { type: 'box', pos: [0, 0.48, 0.2],  scale: [1.5, 0.08, 1.5], color: '#c8b8a8' }, // blanket
+      { type: 'box', pos: [0, 0.55, -1.0], scale: [1.6, 0.6, 0.08], color: '#6e5040' }, // headboard
+    ]
+  },
+  {
+    id: 'bookshelf', label: 'Bookshelf', icon: '📚',
+    parts: [
+      { type: 'box', pos: [0, 0.9, 0],     scale: [0.9, 1.8, 0.3], color: '#8a6840' }, // frame
+      { type: 'box', pos: [0, 0.3, 0.01],  scale: [0.82, 0.05, 0.28], color: '#6e5230' }, // shelf1
+      { type: 'box', pos: [0, 0.8, 0.01],  scale: [0.82, 0.05, 0.28], color: '#6e5230' }, // shelf2
+      { type: 'box', pos: [0, 1.3, 0.01],  scale: [0.82, 0.05, 0.28], color: '#6e5230' }, // shelf3
+      // books on shelves
+      { type: 'box', pos: [-0.3, 0.57, 0.01], scale: [0.08, 0.45, 0.2], color: '#c0504d' },
+      { type: 'box', pos: [-0.18, 0.57, 0.01],scale: [0.08, 0.4, 0.2], color: '#4f81bd' },
+      { type: 'box', pos: [-0.06, 0.57, 0.01],scale: [0.07, 0.42, 0.2], color: '#9bbb59' },
+      { type: 'box', pos: [0.05, 0.57, 0.01], scale: [0.08, 0.38, 0.2], color: '#e0a020' },
+      { type: 'box', pos: [0.16, 1.07, 0.01], scale: [0.08, 0.44, 0.2], color: '#7e57c2' },
+    ]
+  },
+  {
+    id: 'plant', label: 'Plant', icon: '🌿',
+    parts: [
+      { type: 'cylinder', pos: [0, 0.2, 0], radius: 0.15, height: 0.4, color: '#8a6040' }, // pot
+      { type: 'sphere', pos: [0, 0.65, 0], radius: 0.38, color: '#3a7a3a' },
+      { type: 'sphere', pos: [-0.2, 0.55, 0.1], radius: 0.22, color: '#4a8a4a' },
+      { type: 'sphere', pos: [0.18, 0.5, -0.1], radius: 0.2, color: '#2a6a2a' },
+    ]
+  },
+  {
+    id: 'tv-stand', label: 'TV Stand', icon: '📺',
+    parts: [
+      { type: 'box', pos: [0, 0.25, 0],   scale: [1.6, 0.5, 0.4], color: '#3a3228' }, // cabinet
+      { type: 'box', pos: [0, 0.52, 0],   scale: [1.6, 0.04, 0.4], color: '#2a2820' }, // top
+      { type: 'box', pos: [0, 0.9, -0.1], scale: [1.4, 0.78, 0.06], color: '#1a1a1a' }, // screen
+      { type: 'box', pos: [0, 0.5, -0.1], scale: [0.12, 0.06, 0.06], color: '#2a2820' }, // stand neck
+      { type: 'box', pos: [0, 0.1, 0],    scale: [0.3, 0.04, 0.2], color: '#1a1a1a' }, // leg
+    ]
+  },
+  {
+    id: 'lamp', label: 'Floor Lamp', icon: '💡',
+    parts: [
+      { type: 'cylinder', pos: [0, 0.03, 0], radius: 0.15, height: 0.06, color: '#3a3228' }, // base
+      { type: 'cylinder', pos: [0, 0.85, 0], radius: 0.025, height: 1.6, color: '#888' }, // pole
+      { type: 'cylinder', pos: [0, 1.65, 0], radius: 0.18, height: 0.35, color: '#d4b896', emissive: '#c9a040', emissiveIntensity: 0.4 }, // shade
+    ]
+  },
+  {
+    id: 'rug', label: 'Rug', icon: '🟫',
+    parts: [
+      { type: 'box', pos: [0, 0.005, 0], scale: [2.4, 0.02, 1.6], color: '#9e6040' }, // rug base
+      { type: 'box', pos: [0, 0.015, 0], scale: [2.2, 0.01, 1.4], color: '#c88050' }, // inner pattern
+    ]
+  },
+  {
+    id: 'coffee-table', label: 'Coffee Table', icon: '☕',
+    parts: [
+      { type: 'box', pos: [0, 0.4, 0],   scale: [1.0, 0.05, 0.55], color: '#c0a070' }, // top glass tint
+      { type: 'box', pos: [-0.43, 0.2, -0.22], scale: [0.05, 0.4, 0.05], color: '#8a6040' },
+      { type: 'box', pos: [0.43, 0.2, -0.22],  scale: [0.05, 0.4, 0.05], color: '#8a6040' },
+      { type: 'box', pos: [-0.43, 0.2, 0.22], scale: [0.05, 0.4, 0.05], color: '#8a6040' },
+      { type: 'box', pos: [0.43, 0.2, 0.22],  scale: [0.05, 0.4, 0.05], color: '#8a6040' },
+    ]
+  },
+];
+
+const COLORS = ['#8B6F5E','#9e7c5a','#5a7a9e','#7a9e5a','#9e5a7a','#c0a080','#6a6a6a','#e8e0d8','#2a4a6a','#4a6a2a'];
+const COLOR_LABELS = ['Warm Brown','Tan','Slate Blue','Sage','Mauve','Sand','Grey','Cream','Navy','Forest'];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let selectedFurnitureType = null;
+let selectedColor = COLORS[0];
+let currentScale = 1.0;
+let currentRotation = 0;
+let placedItems = [];
+let selectedItem = null;
+let panelVisible = true;
+let gridVisible = true;
+let itemCounter = 0;
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  buildFurnitureGrid();
+  buildColorRow();
+  setupFloorClick();
+  document.getElementById('img-library').classList.add('hidden');
+});
+
+function buildFurnitureGrid() {
+  const grid = document.getElementById('furniture-grid');
+  FURNITURE.forEach(f => {
+    const btn = document.createElement('button');
+    btn.className = 'furniture-btn';
+    btn.id = 'fbtn-' + f.id;
+    btn.innerHTML = `<span class="icon">${f.icon}</span>${f.label}`;
+    btn.onclick = () => selectFurnitureType(f.id);
+    grid.appendChild(btn);
+  });
+}
+
+function buildColorRow() {
+  const row = document.getElementById('color-row');
+  COLORS.forEach((c, i) => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (i === 0 ? ' active' : '');
+    sw.style.background = c;
+    sw.title = COLOR_LABELS[i];
+    sw.onclick = () => {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+      selectedColor = c;
+      if (selectedItem) applyColorToItem(selectedItem, c);
+    };
+    row.appendChild(sw);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// FURNITURE SELECTION
+// ═══════════════════════════════════════════════
+function selectFurnitureType(id) {
+  selectedFurnitureType = id;
+  document.querySelectorAll('.furniture-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('fbtn-' + id).classList.add('selected');
+  deselectItem();
+  updateModeBadge('Place Mode — Click floor to place ' + FURNITURE.find(f=>f.id===id).label);
+  showTooltip('Click anywhere on the floor to place');
+}
+
+// ═══════════════════════════════════════════════
+// FLOOR CLICK → PLACE
+// ═══════════════════════════════════════════════
+function setupFloorClick() {
+  const scene = document.getElementById('main-scene');
+  scene.addEventListener('click', (e) => {
+    const intersected = e.detail && e.detail.intersectedEl;
+    if (!intersected) return;
+
+    if (intersected.classList.contains('floor') && selectedFurnitureType) {
+      const point = e.detail.intersection && e.detail.intersection.point;
+      if (point) {
+        if (selectedFurnitureType === '__glb__') {
+          placeGlbModel(point.x, point.z);
+        } else {
+          placeFurniture(selectedFurnitureType, point.x, point.z);
+        }
+      }
+      return;
+    }
+
+    if (intersected.classList.contains('furniture-part')) {
+      const groupId = intersected.getAttribute('data-group');
+      selectItemById(groupId);
+      // (GLB models are selected/moved the same way as built-in furniture)
+    }
+  });
+}
+
+function placeFurniture(typeId, x, z) {
+  const def = FURNITURE.find(f => f.id === typeId);
+  if (!def) return;
+
+  itemCounter++;
+  const groupId = 'item-' + itemCounter;
+  const scene = document.getElementById('main-scene');
+
+  const group = document.createElement('a-entity');
+  group.setAttribute('id', groupId);
+  group.setAttribute('position', `${x} 0 ${z}`);
+  group.setAttribute('rotation', `0 ${currentRotation} 0`);
+  group.setAttribute('scale', `${currentScale} ${currentScale} ${currentScale}`);
+
+  def.parts.forEach(part => {
+    let el;
+    if (part.type === 'box') {
+      el = document.createElement('a-box');
+      el.setAttribute('position', part.pos.join(' '));
+      el.setAttribute('scale', part.scale.join(' '));
+    } else if (part.type === 'cylinder') {
+      el = document.createElement('a-cylinder');
+      el.setAttribute('position', part.pos.join(' '));
+      el.setAttribute('radius', part.radius);
+      el.setAttribute('height', part.height);
+    } else if (part.type === 'sphere') {
+      el = document.createElement('a-sphere');
+      el.setAttribute('position', part.pos.join(' '));
+      el.setAttribute('radius', part.radius);
+    }
+
+    // Apply color
+    const col = applyColorVariant(part.color, selectedColor);
+    const matProps = `color: ${col}; roughness: 0.75; metalness: 0.05`;
+    el.setAttribute('material', matProps + (part.emissive ? `; emissive: ${part.emissive}; emissiveIntensity: ${part.emissiveIntensity}` : ''));
+    el.setAttribute('shadow', 'cast: true; receive: true');
+    el.setAttribute('class', 'clickable furniture-part');
+    el.setAttribute('data-group', groupId);
+
+    group.appendChild(el);
+  });
+
+  scene.appendChild(group);
+
+  placedItems.push({ id: groupId, typeId, x, z, rotation: currentRotation, scale: currentScale, color: selectedColor });
+  showTooltip(def.label + ' placed! Click to select & move.');
+}
+
+// Blend base part color toward chosen color
+function applyColorVariant(baseColor, chosenColor) {
+  // Lerp between base and chosen to keep shape variation
+  return blendHex(baseColor, chosenColor, 0.55);
+}
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function blendHex(hex1, hex2, t) {
+  const a = hexToRgb(hex1), b = hexToRgb(hex2);
+  const r = Math.round(a[0] + (b[0]-a[0])*t);
+  const g = Math.round(a[1] + (b[1]-a[1])*t);
+  const bl = Math.round(a[2] + (b[2]-a[2])*t);
+  return '#' + [r,g,bl].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+// ═══════════════════════════════════════════════
+// ITEM SELECTION
+// ═══════════════════════════════════════════════
+function selectItemById(groupId) {
+  if (selectedItem === groupId) { deselectItem(); return; }
+  deselectItem();
+  selectedItem = groupId;
+  const item = placedItems.find(i => i.id === groupId);
+  if (!item) return;
+  const def = FURNITURE.find(f => f.id === item.typeId);
+
+  // Highlight
+  highlightItem(groupId, true);
+
+  document.getElementById('item-controls').classList.add('show');
+  const glbItem = placedItems.find(i => i.id === groupId && i.typeId === '__glb__');
+  document.getElementById('selected-name').textContent = glbItem ? glbItem.glbName : (def ? def.label : groupId);
+  updateModeBadge('Edit Mode — ' + (def ? def.label : 'item'));
+  selectedFurnitureType = null;
+  document.querySelectorAll('.furniture-btn').forEach(b => b.classList.remove('selected'));
+}
+
+function deselectItem() {
+  if (selectedItem) {
+    highlightItem(selectedItem, false);
+    selectedItem = null;
+  }
+  document.getElementById('item-controls').classList.remove('show');
+  updateModeBadge('Navigate Mode');
+}
+
+function highlightItem(groupId, on) {
+  const el = document.getElementById(groupId);
+  if (!el) return;
+  el.querySelectorAll('[data-group]').forEach(child => {
+    // GLB models use a-gltf-model — highlight via Three.js emissive directly
+    if (child.tagName.toLowerCase() === 'a-gltf-model') {
+      child.object3D && child.object3D.traverse(node => {
+        if (!node.isMesh) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach(mat => {
+          if (on) {
+            mat.userData._prevEmissive = mat.emissive.clone();
+            mat.emissive.set(0xc9a96e);
+            mat.emissiveIntensity = 0.5;
+          } else {
+            if (mat.userData._prevEmissive) mat.emissive.copy(mat.userData._prevEmissive);
+            else mat.emissive.set(0x000000);
+            mat.emissiveIntensity = 0;
+          }
+          mat.needsUpdate = true;
+        });
+      });
+      return;
+    }
+    // Built-in box/sphere/cylinder furniture
+    const mat = child.getAttribute('material');
+    if (on) {
+      child.setAttribute('data-prev-emissive', JSON.stringify(mat));
+      child.setAttribute('material', (mat || '') + '; emissive: #c9a96e; emissiveIntensity: 0.35');
+    } else {
+      const prev = child.getAttribute('data-prev-emissive');
+      if (prev) child.setAttribute('material', JSON.parse(prev));
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════
+// ITEM MANIPULATION
+// ═══════════════════════════════════════════════
+const MOVE_STEP = 0.25;
+
+function moveFurniture(dir) {
+  if (!selectedItem) return;
+  const el = document.getElementById(selectedItem);
+  if (!el) return;
+  const pos = el.getAttribute('position');
+  let {x, y, z} = pos;
+  if (dir === 'fwd') z -= MOVE_STEP;
+  if (dir === 'bck') z += MOVE_STEP;
+  if (dir === 'lft') x -= MOVE_STEP;
+  if (dir === 'rgt') x += MOVE_STEP;
+  // clamp inside room
+  x = Math.max(-4.5, Math.min(4.5, x));
+  z = Math.max(-4.5, Math.min(4.5, z));
+  el.setAttribute('position', `${x} ${y} ${z}`);
+  const item = placedItems.find(i => i.id === selectedItem);
+  if (item) { item.x = x; item.z = z; }
+}
+
+function rotateFurniture(deg) {
+  if (!selectedItem) return;
+  const el = document.getElementById(selectedItem);
+  const rot = el.getAttribute('rotation');
+  const newY = (rot.y + deg + 360) % 360;
+  el.setAttribute('rotation', `0 ${newY} 0`);
+  const item = placedItems.find(i => i.id === selectedItem);
+  if (item) item.rotation = newY;
+}
+
+function scaleFurniture(factor) {
+  if (!selectedItem) return;
+  const el = document.getElementById(selectedItem);
+  const sc = el.getAttribute('scale');
+  const newS = Math.max(0.4, Math.min(3.0, sc.x * factor));
+  el.setAttribute('scale', `${newS} ${newS} ${newS}`);
+  const item = placedItems.find(i => i.id === selectedItem);
+  if (item) item.scale = newS;
+}
+
+function applyColorToItem(groupId, color) {
+  const item = placedItems.find(i => i.id === groupId);
+  if (!item) return;
+  item.color = color;
+  const def = FURNITURE.find(f => f.id === item.typeId);
+  const el = document.getElementById(groupId);
+  if (!el || !def) return;
+  const parts = el.querySelectorAll('[data-group]');
+  parts.forEach((child, idx) => {
+    const part = def.parts[idx];
+    if (!part) return;
+    const col = applyColorVariant(part.color, color);
+    child.setAttribute('material', `color: ${col}; roughness: 0.75; metalness: 0.05${part.emissive ? `; emissive: ${part.emissive}; emissiveIntensity: ${part.emissiveIntensity}` : ''}`);
+  });
+}
+
+function deleteSelected() {
+  if (!selectedItem) return;
+  const el = document.getElementById(selectedItem);
+  if (el) el.parentNode.removeChild(el);
+  placedItems = placedItems.filter(i => i.id !== selectedItem);
+  selectedItem = null;
+  document.getElementById('item-controls').classList.remove('show');
+  updateModeBadge('Navigate Mode');
+}
+
+function clearAll() {
+  placedItems.forEach(item => {
+    const el = document.getElementById(item.id);
+    if (el) el.parentNode.removeChild(el);
+  });
+  placedItems = [];
+  selectedItem = null;
+  document.getElementById('item-controls').classList.remove('show');
+  updateModeBadge('Navigate Mode');
+  showTooltip('Room cleared');
+}
+
+// ═══════════════════════════════════════════════
+// RANDOM ROOM
+// ═══════════════════════════════════════════════
+function randomizeRoom() {
+  clearAll();
+  selectedFurnitureType = null;
+  document.querySelectorAll('.furniture-btn').forEach(b => b.classList.remove('selected'));
+
+  const layout = [
+    { typeId: 'bed',        x: -2.5, z: -3, rot: 0   },
+    { typeId: 'bookshelf',  x: 3.5,  z: -4, rot: 0   },
+    { typeId: 'sofa',       x: 0,    z: 1,  rot: 180  },
+    { typeId: 'coffee-table',x: 0,   z: -0.6, rot: 0  },
+    { typeId: 'rug',        x: 0,    z: 0.5, rot: 0   },
+    { typeId: 'tv-stand',   x: 0,    z: -3.5, rot: 0  },
+    { typeId: 'chair',      x: 2.5,  z: 1.5, rot: 225 },
+    { typeId: 'plant',      x: -4,   z: -4.2, rot: 0  },
+    { typeId: 'lamp',       x: 3.5,  z: 2,   rot: 0   },
+  ];
+
+  const colorChoices = [COLORS[0], COLORS[1], COLORS[2], COLORS[4]];
+
+  layout.forEach(l => {
+    currentScale = 1.0;
+    currentRotation = l.rot;
+    selectedColor = colorChoices[Math.floor(Math.random() * colorChoices.length)];
+    placeFurniture(l.typeId, l.x, l.z);
+  });
+
+  showTooltip('Random room generated! Click any item to select & move it.');
+  updateModeBadge('Navigate Mode');
+}
+
+// ═══════════════════════════════════════════════
+// UI CONTROLS
+// ═══════════════════════════════════════════════
+function togglePanel() {
+  panelVisible = !panelVisible;
+  document.getElementById('side-panel').classList.toggle('hidden', !panelVisible);
+  document.getElementById('btn-panel').classList.toggle('active', panelVisible);
+}
+
+function toggleGrid() {
+  gridVisible = !gridVisible;
+  document.getElementById('grid-plane').setAttribute('visible', gridVisible);
+  document.getElementById('btn-grid').classList.toggle('active', gridVisible);
+}
+
+function enterVR() {
+  document.getElementById('main-scene').enterVR();
+}
+
+function updateScaleDisplay(v) {
+  currentScale = parseFloat(v);
+  document.getElementById('scale-val').textContent = parseFloat(v).toFixed(1);
+}
+
+function updateRotDisplay(v) {
+  currentRotation = parseInt(v);
+  document.getElementById('rot-val').textContent = v + '°';
+}
+
+function updateModeBadge(text) {
+  document.getElementById('mode-badge').textContent = text;
+}
+
+let tooltipTimeout;
+function showTooltip(msg) {
+  const t = document.getElementById('tooltip');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(tooltipTimeout);
+  tooltipTimeout = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════
+// 3D MODEL (GLB) LIBRARY
+// ═══════════════════════════════════════════════
+let glbLibrary    = [];   // { id, name, objectUrl }
+let activeGlbId   = null;
+let glbLibVisible = false;
+let glbCounter    = 0;
+
+function toggleImgLibrary() {
+  glbLibVisible = !glbLibVisible;
+  document.getElementById('img-library').classList.toggle('hidden', !glbLibVisible);
+  document.getElementById('btn-imgs').classList.toggle('active', glbLibVisible);
+}
+
+// ── Upload: read as ArrayBuffer so GLTFLoader.parse() can use it directly ──
+function handleGlbUpload(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    if (!file.name.match(/\.(glb|gltf)$/i)) {
+      showTooltip('⚠️ Only .glb or .gltf files are supported');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      glbCounter++;
+      const id   = 'glb-' + glbCounter;
+      const name = file.name.replace(/\.[^.]+$/, '');
+      // Store the raw ArrayBuffer — GLTFLoader.parse() reads this natively
+      glbLibrary.push({ id, name, buffer: e.target.result });
+      renderGlbGrid();
+      selectGlb(id);
+      showTooltip(`"${name}" ready! Select it, click "Ready to Place", then click the floor.`);
+    };
+    reader.readAsArrayBuffer(file);
+  });
+  event.target.value = '';
+}
+
+// ── Render thumbnails ──
+function renderGlbGrid() {
+  const grid = document.getElementById('glb-grid');
+  grid.innerHTML = '';
+
+  if (glbLibrary.length === 0) {
+    grid.innerHTML = '<div class="no-assets-msg">No models yet.<br>Import a .glb above!</div>';
+    return;
+  }
+
+  glbLibrary.forEach(glb => {
+    const card = document.createElement('div');
+    card.className = 'img-card' + (activeGlbId === glb.id ? ' active-texture' : '');
+    card.onclick = () => selectGlb(glb.id);
+
+    // 3D model icon as preview
+    const icon = document.createElement('div');
+    icon.style.cssText = 'font-size:2.2rem;text-align:center;padding:12px 0;line-height:1';
+    icon.textContent = '📦';
+
+    const label = document.createElement('div');
+    label.className = 'img-card-label';
+    label.title = glb.name;
+    label.textContent = glb.name;
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'img-card-del';
+    delBtn.innerHTML = '✕';
+    delBtn.title = 'Remove';
+    delBtn.onclick = (ev) => { ev.stopPropagation(); removeGlb(glb.id); };
+
+    card.appendChild(icon);
+    card.appendChild(label);
+    card.appendChild(delBtn);
+    grid.appendChild(card);
+  });
+}
+
+// ── Select a model from the library ──
+function selectGlb(id) {
+  activeGlbId = (activeGlbId === id) ? null : id;
+  renderGlbGrid();
+  if (activeGlbId) {
+    const glb = glbLibrary.find(g => g.id === id);
+    showTooltip(`"${glb.name}" selected — click "Ready to Place" then click the floor`);
+  }
+}
+
+function removeGlb(id) {
+  // Clear the ArrayBuffer from memory before removing
+  const entry = glbLibrary.find(g => g.id === id);
+  if (entry) entry.buffer = null;
+  glbLibrary = glbLibrary.filter(g => g.id !== id);
+  if (activeGlbId === id) {
+    activeGlbId = null;
+    if (selectedFurnitureType === '__glb__') {
+      selectedFurnitureType = null;
+      updateModeBadge('Navigate Mode');
+    }
+  }
+  renderGlbGrid();
+}
+
+// ── Activate placement mode for the selected GLB ──
+function activateGlbPlacement() {
+  if (!activeGlbId) {
+    showTooltip('⚠️ Select a model from the library first!');
+    return;
+  }
+  const glb = glbLibrary.find(g => g.id === activeGlbId);
+  selectedFurnitureType = '__glb__';
+  // Deselect any placed item
+  deselectItem();
+  document.querySelectorAll('.furniture-btn').forEach(b => b.classList.remove('selected'));
+  updateModeBadge(`Place Mode — ${glb.name}`);
+  showTooltip(`Click anywhere on the floor to place "${glb.name}"`);
+}
+
+// ── Place GLB: parse ArrayBuffer with GLTFLoader, inject mesh into A-Frame entity ──
+function placeGlbModel(x, z) {
+  const glb = glbLibrary.find(g => g.id === activeGlbId);
+  if (!glb) return;
+
+  itemCounter++;
+  const groupId = 'item-' + itemCounter;
+  const scene   = document.getElementById('main-scene');
+
+  // A-Frame entity wrapper — positioned on the floor
+  const group = document.createElement('a-entity');
+  group.setAttribute('id', groupId);
+  group.setAttribute('position', `${x} 0 ${z}`);
+  group.setAttribute('rotation', `0 ${currentRotation} 0`);
+  group.setAttribute('scale', `${currentScale} ${currentScale} ${currentScale}`);
+  scene.appendChild(group);
+
+  // Invisible click-target so the user can select/move the model
+  const hitbox = document.createElement('a-box');
+  hitbox.setAttribute('position', '0 0.6 0');
+  hitbox.setAttribute('width', '1'); hitbox.setAttribute('height', '1.2'); hitbox.setAttribute('depth', '1');
+  hitbox.setAttribute('material', 'visible: false; side: double');
+  hitbox.setAttribute('class', 'clickable furniture-part');
+  hitbox.setAttribute('data-group', groupId);
+  group.appendChild(hitbox);
+
+  placedItems.push({ id: groupId, typeId: '__glb__', glbName: glb.name,
+    x, z, rotation: currentRotation, scale: currentScale });
+
+  showTooltip(`Loading "${glb.name}"...`);
+
+  // Wait for A-Frame's scene to be fully ready before injecting
+  const doLoad = () => {
+    // A-Frame sets window.THREE globally and bundles GLTFLoader inside it
+    const T = window.THREE || AFRAME.THREE;
+    if (!T || !T.GLTFLoader) {
+      showTooltip('❌ 3D loader not ready. Try clicking the floor again in 1 second.');
+      return;
+    }
+
+    // GLTFLoader is bundled inside A-Frame — access it via the registered loader
+    // A-Frame registers it internally; we instantiate via the THREE namespace
+    const loader = new T.GLTFLoader();
+
+    // parse() accepts an ArrayBuffer directly — no URL, no network, no CORS
+    loader.parse(glb.buffer, '', (gltf) => {
+      const model = gltf.scene || gltf.scenes[0];
+
+      // ── Auto-scale: normalise longest dimension to 1.2m ──
+      const box = new T.Box3().setFromObject(model);
+      const size = new T.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z);
+      if (maxDim > 0.001) model.scale.setScalar(1.2 / maxDim);
+
+      // ── Floor: shift so model bottom sits exactly on y=0 ──
+      const box2 = new T.Box3().setFromObject(model);
+      model.position.y -= box2.min.y;
+
+      // ── Shadows on every mesh ──
+      model.traverse(node => {
+        if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+      });
+
+      // ── Inject directly into A-Frame entity's Three.js object3D ──
+      group.object3D.add(model);
+
+      // Resize hitbox to actual model footprint
+      const box3 = new T.Box3().setFromObject(model);
+      const s = new T.Vector3(), c = new T.Vector3();
+      box3.getSize(s); box3.getCenter(c);
+      hitbox.setAttribute('position', `${c.x.toFixed(3)} ${c.y.toFixed(3)} ${c.z.toFixed(3)}`);
+      hitbox.setAttribute('width',  Math.max(s.x, 0.2).toFixed(3));
+      hitbox.setAttribute('height', Math.max(s.y, 0.2).toFixed(3));
+      hitbox.setAttribute('depth',  Math.max(s.z, 0.2).toFixed(3));
+
+      showTooltip(`✅ "${glb.name}" placed! Click it to select & move.`);
+
+    }, undefined, (err) => {
+      console.error('GLTFLoader.parse error:', err);
+      showTooltip(`❌ Could not parse "${glb.name}". Try re-downloading it as GLB format.`);
+      if (group.parentNode) group.parentNode.removeChild(group);
+      placedItems.pop();
+    });
+  };
+
+  // If scene already loaded, go immediately; otherwise wait
+  if (document.getElementById('main-scene').hasLoaded) {
+    doLoad();
+  } else {
+    document.getElementById('main-scene').addEventListener('loaded', doLoad, { once: true });
+  }
+}
+
+// ═══════════════════════════════════════════════
+// IMAGE / TEXTURE SYSTEM
+// ═══════════════════════════════════════════════
+let imageLibrary    = []; // { id, name, dataUrl, texture }
+let activeTextureId = null;
+let imgCounter2     = 0;
+
+// ── Tab switcher ──
+function switchTab(tab) {
+  document.getElementById('pane-glb').classList.toggle('active', tab === 'glb');
+  document.getElementById('pane-img').classList.toggle('active', tab === 'img');
+  document.getElementById('tab-glb').classList.toggle('active', tab === 'glb');
+  document.getElementById('tab-img').classList.toggle('active', tab === 'img');
+}
+
+// ── Upload images ──
+function handleImageUpload(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      imgCounter2++;
+      const id   = 'tex-' + imgCounter2;
+      const name = file.name.replace(/\.[^.]+$/, '');
+
+      // Build a THREE.Texture from the image — import-once, reuse everywhere
+      const image = new Image();
+      image.src = e.target.result;
+      image.onload = () => {
+        const T       = window.THREE || AFRAME.THREE;
+        const texture = new T.Texture(image);
+        texture.needsUpdate  = true;
+        texture.wrapS = texture.wrapT = T.RepeatWrapping;
+        imageLibrary.push({ id, name, dataUrl: e.target.result, texture });
+        renderTextureGrid();
+        activeTextureId = id; // auto-select the just-uploaded image
+        renderTextureGrid();
+        showTooltip(`"${name}" imported! Select an item in the scene then click Apply.`);
+      };
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+// ── Render image thumbnails ──
+function renderTextureGrid() {
+  const grid = document.getElementById('texture-grid');
+  grid.innerHTML = '';
+  if (imageLibrary.length === 0) {
+    grid.innerHTML = '<div class="no-assets-msg">No images yet.<br>Import one above!</div>';
+    return;
+  }
+  imageLibrary.forEach(img => {
+    const card = document.createElement('div');
+    card.className = 'img-card' + (activeTextureId === img.id ? ' active-texture' : '');
+    card.onclick = () => {
+      activeTextureId = (activeTextureId === img.id) ? null : img.id;
+      renderTextureGrid();
+      if (activeTextureId) showTooltip(`"${img.name}" selected — click Apply to Selected or a surface`);
+    };
+
+    const thumb = document.createElement('img');
+    thumb.src = img.dataUrl; thumb.alt = img.name;
+
+    const label = document.createElement('div');
+    label.className = 'img-card-label';
+    label.textContent = img.name; label.title = img.name;
+
+    const del = document.createElement('button');
+    del.className = 'img-card-del'; del.innerHTML = '✕';
+    del.onclick = (ev) => {
+      ev.stopPropagation();
+      imageLibrary = imageLibrary.filter(i => i.id !== img.id);
+      if (activeTextureId === img.id) activeTextureId = null;
+      renderTextureGrid();
+    };
+
+    card.appendChild(thumb); card.appendChild(label); card.appendChild(del);
+    grid.appendChild(card);
+  });
+}
+
+// ── Core: apply THREE.Texture directly to an A-Frame element's meshes ──
+function applyThreeTexture(aframeEl, texture) {
+  if (!aframeEl || !texture) return false;
+  const doApply = () => {
+    aframeEl.object3D.traverse(node => {
+      if (!node.isMesh) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      mats.forEach(mat => {
+        mat.map = texture;
+        mat.color.set(0xffffff); // no color tint — show image true color
+        mat.needsUpdate = true;
+      });
+    });
+  };
+  if (aframeEl.hasLoaded) doApply();
+  else aframeEl.addEventListener('loaded', doApply, { once: true });
+  setTimeout(doApply, 150); // belt-and-suspenders retry
+  return true;
+}
+
+// ── Apply active texture to ALL parts of selected furniture item ──
+function applyTextureToSelectedItem() {
+  if (!activeTextureId) { showTooltip('⚠️ Select an image first!'); return; }
+  if (!selectedItem)    { showTooltip('⚠️ Click a furniture item in the scene first!'); return; }
+  const img    = imageLibrary.find(i => i.id === activeTextureId);
+  const groupEl = document.getElementById(selectedItem);
+  if (!img || !groupEl) return;
+
+  // For GLB models — apply to their injected object3D directly
+  const item = placedItems.find(i => i.id === selectedItem);
+  if (item && item.typeId === '__glb__') {
+    groupEl.object3D.traverse(node => {
+      if (!node.isMesh) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      mats.forEach(mat => { mat.map = img.texture; mat.color.set(0xffffff); mat.needsUpdate = true; });
+    });
+    showTooltip(`✅ "${img.name}" applied to ${item.glbName}`);
+    return;
+  }
+
+  // For built-in box furniture — apply to each part element
+  const parts = groupEl.querySelectorAll('[data-group]');
+  parts.forEach(p => applyThreeTexture(p, img.texture));
+  const def = item ? FURNITURE.find(f => f.id === item.typeId) : null;
+  showTooltip(`✅ "${img.name}" applied to ${def ? def.label : 'item'}`);
+}
+
+// ── Apply to specific named surfaces ──
+function applyTextureToSurface(key) {
+  if (!activeTextureId) { showTooltip('⚠️ Select an image first!'); return; }
+  const img = imageLibrary.find(i => i.id === activeTextureId);
+  if (!img) return;
+
+  let target = null;
+  if (key === 'floor')  target = document.getElementById('room-floor');
+  if (key === 'wall')   target = document.querySelector('a-plane[position="0 2.5 -5"]');
+  if (key === 'rug') {
+    const r = placedItems.find(i => i.typeId === 'rug');
+    if (r) target = document.getElementById(r.id)?.querySelectorAll('[data-group]')[0];
+  }
+  if (key === 'seat') {
+    // Use selected item if it's a seat type, otherwise find first sofa/chair
+    const src = selectedItem
+      ? placedItems.find(i => i.id === selectedItem && (i.typeId === 'sofa' || i.typeId === 'chair' || i.typeId === 'table' || i.typeId === 'coffee-table'))
+      : placedItems.find(i => i.typeId === 'sofa' || i.typeId === 'chair' || i.typeId === 'table' || i.typeId === 'coffee-table');
+    if (src) target = document.getElementById(src.id)?.querySelectorAll('[data-group]')[0];
+  }
+
+  if (!target) { showTooltip(`⚠️ No matching surface found. Place one first!`); return; }
+  if (applyThreeTexture(target, img.texture)) showTooltip(`✅ "${img.name}" applied to ${key}!`);
+}
+
+document.addEventListener('keydown', e => {
+  if (!selectedItem) return;
+  const map = {
+    'ArrowUp': () => moveFurniture('fwd'),
+    'ArrowDown': () => moveFurniture('bck'),
+    'ArrowLeft': () => moveFurniture('lft'),
+    'ArrowRight': () => moveFurniture('rgt'),
+    'r': () => rotateFurniture(15),
+    'R': () => rotateFurniture(-15),
+    'Delete': deleteSelected,
+    'Backspace': deleteSelected,
+    'Escape': deselectItem,
+  };
+  if (map[e.key]) { e.preventDefault(); map[e.key](); }
+});
+</script>
+</body>
+</html>
